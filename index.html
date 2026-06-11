@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ブラウザビルダーズ 〜ちいさな島のものがたり〜</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;width:100%;height:100%;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;user-select:none;}
+  #c{display:block;width:100%;height:100%;}
+  .dqwin{background:rgba(6,8,26,.88);border:3px solid #fff;border-radius:8px;
+    box-shadow:0 0 0 2px #000, inset 0 0 0 1px #000;color:#fff;}
+  .otl{text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000;}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;display:none;}
+  #stats{position:absolute;top:12px;left:12px;padding:10px 14px;min-width:230px;}
+  .barlabel{font-size:12px;font-weight:bold;margin-bottom:2px;display:flex;justify-content:space-between;}
+  .barouter{width:210px;height:13px;background:#222;border:2px solid #fff;border-radius:4px;overflow:hidden;margin-bottom:6px;}
+  .barinner{height:100%;transition:width .2s;}
+  #hpbar{background:linear-gradient(#ff7b6b,#d92e1c);width:100%;}
+  #fdbar{background:linear-gradient(#ffd76b,#e8a01c);width:100%;}
+  #baseinfo{font-size:12px;line-height:1.7;}
+  #clock{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:5px 16px;font-size:14px;font-weight:bold;}
+  #questPanel{position:absolute;top:12px;right:12px;padding:10px 14px;max-width:290px;font-size:12px;line-height:1.6;}
+  #questPanel .qtitle{color:#ffd24d;font-weight:bold;margin-bottom:4px;}
+  #crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;
+    background:#fff;border:1px solid #000;border-radius:50%;opacity:.85;}
+  #breakwrap{position:absolute;left:50%;top:54%;width:80px;margin-left:-40px;height:8px;
+    background:#222;border:2px solid #fff;border-radius:4px;display:none;overflow:hidden;}
+  #breakbar{height:100%;background:#7ec3ff;width:0%;}
+  #hotbar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:none;}
+  .slot{width:48px;height:48px;background:rgba(10,12,34,.85);border:2px solid #9aa;border-radius:6px;position:relative;}
+  .slot.sel{border-color:#ffd24d;box-shadow:0 0 8px #ffd24d;}
+  .slot .icon{position:absolute;inset:4px;image-rendering:pixelated;background-repeat:no-repeat;}
+  .slot .cnt{position:absolute;right:2px;bottom:0px;font-size:12px;color:#fff;font-weight:bold;}
+  .slot .key{position:absolute;left:3px;top:1px;font-size:9px;color:#aab;}
+  #toasts{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;align-items:center;gap:4px;}
+  .toast{padding:4px 14px;font-size:13px;font-weight:bold;border-radius:14px;background:rgba(6,8,26,.85);
+    border:2px solid #fff;color:#fff;animation:tfade 2.6s forwards;white-space:nowrap;}
+  @keyframes tfade{0%{opacity:0;transform:translateY(8px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  #bigmsg{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:34px;font-weight:bold;
+    color:#ffd24d;opacity:0;pointer-events:none;}
+  #vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,0,0,.55) 100%);opacity:0;pointer-events:none;}
+  #hint{position:absolute;bottom:80px;right:14px;font-size:11px;color:#cdd;text-align:right;line-height:1.7;}
+  /* ---------- メニュー類 ---------- */
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);z-index:10;}
+  .panel{padding:18px 22px;max-height:80vh;overflow-y:auto;}
+  .panel h2{margin:0 0 12px;font-size:18px;color:#ffd24d;}
+  #invGrid{display:grid;grid-template-columns:repeat(8,52px);gap:6px;}
+  .islot{width:48px;height:48px;background:rgba(30,34,60,.9);border:2px solid #889;border-radius:6px;position:relative;cursor:pointer;}
+  .islot:hover{border-color:#fff;}
+  .islot.pick{border-color:#ffd24d;box-shadow:0 0 8px #ffd24d;}
+  .islot .icon{position:absolute;inset:4px;image-rendering:pixelated;background-repeat:no-repeat;}
+  .islot .cnt{position:absolute;right:2px;bottom:0;font-size:12px;font-weight:bold;color:#fff;}
+  .islot .nm{display:none;}
+  .recipe{display:flex;align-items:center;gap:10px;padding:7px 8px;border-bottom:1px solid #445;}
+  .recipe .icon{width:36px;height:36px;image-rendering:pixelated;background-repeat:no-repeat;flex:none;}
+  .recipe .rinfo{flex:1;font-size:13px;}
+  .recipe .rname{font-weight:bold;}
+  .recipe .rmat{font-size:11px;color:#bcd;}
+  .recipe button{font-family:inherit;padding:5px 14px;border-radius:6px;border:2px solid #fff;
+    background:#2a4ea0;color:#fff;font-weight:bold;cursor:pointer;}
+  .recipe button:disabled{background:#444;color:#999;border-color:#888;cursor:default;}
+  .recipe button:not(:disabled):hover{background:#3f6fd0;}
+  #dialogBox{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);width:min(640px,86vw);
+    min-height:78px;padding:14px 20px;font-size:16px;line-height:1.8;display:none;z-index:20;}
+  #dialogNext{position:absolute;right:14px;bottom:6px;font-size:12px;color:#ffd24d;animation:blink 1s infinite;}
+  @keyframes blink{50%{opacity:0}}
+  /* ---------- タイトル ---------- */
+  #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:linear-gradient(#0b1030,#1c2c6e 60%,#3a571f);z-index:30;}
+  #title h1{color:#ffd24d;font-size:42px;margin:0 0 4px;}
+  #title h3{color:#dde;font-size:15px;font-weight:normal;margin:0 0 36px;}
+  .tbtn{font-family:inherit;width:240px;margin:7px;padding:13px;font-size:17px;font-weight:bold;cursor:pointer;
+    background:rgba(6,8,26,.85);color:#fff;border:3px solid #fff;border-radius:8px;}
+  .tbtn:hover:not(:disabled){background:#2a4ea0;}
+  .tbtn:disabled{color:#777;border-color:#777;cursor:default;}
+  #title .cred{position:absolute;bottom:18px;color:#9ab;font-size:11px;}
+  .menubtn{display:block;width:220px;margin:8px auto;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="stats" class="dqwin">
+    <div class="barlabel"><span>HP</span><span id="hpnum">100/100</span></div>
+    <div class="barouter"><div id="hpbar" class="barinner"></div></div>
+    <div class="barlabel"><span>満腹度</span><span id="fdnum">100</span></div>
+    <div class="barouter"><div id="fdbar" class="barinner"></div></div>
+    <div id="baseinfo">拠点レベル <b id="baselv" style="color:#ffd24d">1</b>　<span id="basept">0 pt</span><br>認定部屋: <span id="roomnum">0</span></div>
+  </div>
+  <div id="clock" class="dqwin otl">☀ 1日目</div>
+  <div id="questPanel" class="dqwin"><div class="qtitle">⚑ クエスト</div><div id="questText">―</div></div>
+  <div id="crosshair"></div>
+  <div id="breakwrap"><div id="breakbar"></div></div>
+  <div id="hotbar"></div>
+  <div id="toasts"></div>
+  <div id="bigmsg" class="otl"></div>
+  <div id="vignette"></div>
+  <div id="hint" class="otl">WASD:移動 / Space:ジャンプ / 左クリック:攻撃・掘る<br>右クリック:置く・食べる・話す / ホイール,1〜8:持ち物選択<br>E:もちもの / C:クラフト / H:操作説明</div>
+</div>
+
+<div id="invScreen" class="screen"><div class="panel dqwin">
+  <h2>もちもの　<span style="font-size:12px;color:#bcd">(クリックで入れ替え / 上段1〜8がショートカット / Eで閉じる)</span></h2>
+  <div id="invGrid"></div>
+</div></div>
+
+<div id="craftScreen" class="screen"><div class="panel dqwin" style="width:min(560px,90vw)">
+  <h2 id="craftTitle">クラフト</h2>
+  <div id="recipeList"></div>
+  <div style="margin-top:10px;font-size:12px;color:#bcd">Cキーで閉じる。作業台の近くでは作れるものが増える!</div>
+</div></div>
+
+<div id="pauseMenu" class="screen"><div class="panel dqwin" style="text-align:center">
+  <h2>― メニュー ―</h2>
+  <button class="tbtn menubtn" id="btnResume">ゲームにもどる</button>
+  <button class="tbtn menubtn" id="btnSave">セーブする</button>
+  <button class="tbtn menubtn" id="btnTitle">タイトルへ</button>
+</div></div>
+
+<div id="dialogBox" class="dqwin"><span id="dialogText"></span><span id="dialogNext">▼ Enter</span></div>
+
+<div id="title">
+  <h1 class="otl">ブラウザビルダーズ</h1>
+  <h3 class="otl">〜 ちいさな島のものがたり 〜　(DRAGON QUEST BUILDERS風)</h3>
+  <button class="tbtn" id="btnNew">はじめから</button>
+  <button class="tbtn" id="btnCont">つづきから</button>
+  <div class="cred">掘って・集めて・作って・建てて・戦う。旗のまわりに まちを築こう!</div>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   ブラウザビルダーズ — DQB風ボクセルクラフトゲーム
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>v<a?a:(v>b?b:v);
+const lerp = (a,b,t)=>a+(b-a)*t;
+function mulberry32(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------------- ブロック定義 ---------------- */
+const SX=64, SZ=64, SY=36, CS=16, NCX=SX/CS, NCZ=SZ/CS;
+const A=0, GRASS=1, DIRT=2, STONE=3, SAND=4, WOOD=5, LEAF=6, WATER=7,
+      BENCH=8, TORCH=9, DOOR=10, DOOR2=11, BANNER=12, BED=13, HERB=14, BEDROCK=15;
+const OPAQUE = new Set([GRASS,DIRT,STONE,SAND,WOOD,LEAF,BENCH,BEDROCK]);
+const SOLID  = new Set([GRASS,DIRT,STONE,SAND,WOOD,LEAF,BENCH,BEDROCK]); // プレイヤー衝突
+const WALLISH = id => OPAQUE.has(id)||id===DOOR||id===DOOR2;             // 部屋判定の壁
+const REPLACEABLE = new Set([A,WATER,HERB]);
+const BLOCK_HP = {[GRASS]:1,[DIRT]:1,[SAND]:.8,[LEAF]:.3,[WOOD]:2,[STONE]:3.2,[BENCH]:1,[TORCH]:.15,[DOOR]:1,[DOOR2]:1,[BED]:1,[HERB]:.15};
+const DROPS = {[GRASS]:'dirt',[DIRT]:'dirt',[SAND]:'sand',[WOOD]:'wood',[STONE]:'stone',
+               [BENCH]:'bench',[TORCH]:'torch',[DOOR]:'door',[DOOR2]:'door',[BED]:'bed',[HERB]:'herb'};
+
+/* ---------------- アイテム定義 ---------------- */
+const ITEMS = {
+  dirt : {name:'土ブロック',  block:DIRT,  tile:[2,0]},
+  stone: {name:'石ブロック',  block:STONE, tile:[3,0]},
+  sand : {name:'砂ブロック',  block:SAND,  tile:[4,0]},
+  wood : {name:'木材',        block:WOOD,  tile:[6,0]},
+  bench: {name:'作業台',      block:BENCH, tile:[9,0]},
+  torch: {name:'たいまつ',    block:TORCH, tile:[11,0]},
+  door : {name:'木のとびら',  block:DOOR,  tile:[13,0]},
+  bed  : {name:'わらベッド',  block:BED,   tile:[0,1]},
+  herb : {name:'やくそう',    food:{hp:40,fill:10}, tile:[12,0]},
+  jelly: {name:'スライムゼリー', food:{hp:5,fill:25}, tile:[5,1]},
+  club : {name:'こんぼう',    weapon:{dmg:4,pow:2},  tile:[3,1]},
+  sword: {name:'どうのつるぎ', weapon:{dmg:9,pow:2.8}, tile:[4,1]},
+};
+const RECIPES = [
+  {out:'bench', n:1, req:{wood:4}, hand:true,  desc:'クラフトの中心となる台'},
+  {out:'torch', n:2, req:{wood:1}, hand:true,  desc:'あかり。部屋の認定に必要'},
+  {out:'club',  n:1, req:{wood:2},             desc:'木の武器。攻撃力+4'},
+  {out:'door',  n:1, req:{wood:2},             desc:'とびら。部屋の認定に必要'},
+  {out:'bed',   n:1, req:{wood:2,herb:1},      desc:'ベッド2つで寝室になる'},
+  {out:'sword', n:1, req:{wood:1,stone:3},     desc:'金属の剣。攻撃力+9'},
+];
+
+/* ---------------- テクスチャアトラス生成 ---------------- */
+const atlas = document.createElement('canvas'); atlas.width=atlas.height=256;
+const ag = atlas.getContext('2d');
+function shadeC(hex,f){const n=parseInt(hex.slice(1),16);
+  const r=clamp(((n>>16)&255)+f*255,0,255)|0, g=clamp(((n>>8)&255)+f*255,0,255)|0, b=clamp((n&255)+f*255,0,255)|0;
+  return `rgb(${r},${g},${b})`;}
+function tileDraw(tx,ty,fn){ag.save();ag.translate(tx*16,ty*16);fn(ag);ag.restore();}
+function noisy(g,base,vary,rf){for(let y=0;y<16;y++)for(let x=0;x<16;x++){g.fillStyle=shadeC(base,(rf()-.5)*vary);g.fillRect(x,y,1,1);}}
+(function buildAtlas(){
+  const r=mulberry32(1234);
+  tileDraw(0,0,g=>noisy(g,'#56a83a',.22,r));                       // 草上面
+  tileDraw(1,0,g=>{noisy(g,'#8a6243',.2,r);                        // 草側面
+    for(let x=0;x<16;x++){const d=2+((x*7)%3);for(let y=0;y<d;y++){g.fillStyle=shadeC('#56a83a',(r()-.5)*.2);g.fillRect(x,y,1,1);}}});
+  tileDraw(2,0,g=>noisy(g,'#8a6243',.2,r));                        // 土
+  tileDraw(3,0,g=>{noisy(g,'#909097',.16,r);g.fillStyle='#6e6e76'; // 石
+    g.fillRect(2,4,5,1);g.fillRect(9,9,5,1);g.fillRect(5,12,4,1);g.fillRect(11,2,3,1);});
+  tileDraw(4,0,g=>noisy(g,'#dcc984',.12,r));                       // 砂
+  tileDraw(5,0,g=>{noisy(g,'#6e4a2a',.18,r);g.fillStyle='rgba(40,24,10,.5)'; // 木(樹皮)
+    for(let x=1;x<16;x+=4)g.fillRect(x,0,1,16);});
+  tileDraw(6,0,g=>{noisy(g,'#a8763e',.1,r);g.fillStyle='rgba(70,40,12,.6)'; // 木材(板)
+    for(let y=3;y<16;y+=4)g.fillRect(0,y,16,1);g.fillRect(8,0,1,3);g.fillRect(3,4,1,3);g.fillRect(12,8,1,3);});
+  tileDraw(7,0,g=>{noisy(g,'#3e7d2c',.3,r);g.fillStyle='#79c45a';  // 葉
+    for(let i=0;i<14;i++)g.fillRect((r()*16)|0,(r()*16)|0,1,1);});
+  tileDraw(8,0,g=>noisy(g,'#3b6fd4',.1,r));                        // 水
+  tileDraw(9,0,g=>{noisy(g,'#a8763e',.1,r);g.fillStyle='#5c3a16';  // 作業台 上面
+    g.fillRect(0,0,16,1);g.fillRect(0,15,16,1);g.fillRect(0,0,1,16);g.fillRect(15,0,1,16);
+    g.fillStyle='#8d8d92';g.fillRect(3,3,4,4);g.fillStyle='#d8d8de';g.fillRect(4,4,2,2);
+    g.fillStyle='#c9442a';g.fillRect(10,9,3,3);});
+  tileDraw(10,0,g=>{noisy(g,'#a8763e',.1,r);g.fillStyle='#5c3a16'; // 作業台 側面
+    g.fillRect(0,0,16,2);g.fillRect(1,2,3,14);g.fillRect(12,2,3,14);});
+  tileDraw(11,0,g=>{g.clearRect(0,0,16,16);                        // たいまつ
+    g.fillStyle='#6e4a2a';g.fillRect(7,6,2,9);
+    g.fillStyle='#ff9a2a';g.fillRect(6,3,4,4);g.fillStyle='#ffe25a';g.fillRect(7,4,2,2);});
+  tileDraw(12,0,g=>{g.clearRect(0,0,16,16);g.fillStyle='#2f8a2f';  // やくそう
+    g.fillRect(7,8,2,7);g.fillRect(4,5,2,5);g.fillRect(10,5,2,5);
+    g.fillStyle='#5fc44f';g.fillRect(3,3,3,3);g.fillRect(10,3,3,3);g.fillRect(6,6,4,3);});
+  tileDraw(13,0,g=>{noisy(g,'#8a5a28',.1,r);g.fillStyle='#5c3a16'; // とびら下
+    g.fillRect(0,0,1,16);g.fillRect(15,0,1,16);for(let x=4;x<16;x+=5)g.fillRect(x,0,1,16);
+    g.fillStyle='#ffd24d';g.fillRect(12,7,2,2);});
+  tileDraw(14,0,g=>{noisy(g,'#8a5a28',.1,r);g.fillStyle='#5c3a16'; // とびら上
+    g.fillRect(0,0,1,16);g.fillRect(15,0,1,16);g.fillRect(0,0,16,1);
+    g.fillStyle='#bfe3ff';g.fillRect(4,5,8,6);g.fillStyle='#5c3a16';g.fillRect(7,5,1,6);g.fillRect(4,8,8,1);});
+  tileDraw(15,0,g=>{g.clearRect(0,0,16,16);g.fillStyle='#777';     // まちの旗
+    g.fillRect(2,0,2,16);g.fillStyle='#2a4ea0';g.fillRect(4,1,11,8);
+    g.fillStyle='#fff';g.fillRect(7,3,4,4);g.fillStyle='#c9442a';g.fillRect(8,4,2,2);});
+  tileDraw(0,1,g=>{noisy(g,'#c9a84c',.14,r);g.fillStyle='#f0ead8'; // ベッド上面
+    g.fillRect(0,0,16,5);g.fillStyle='#d8cfae';g.fillRect(0,4,16,1);});
+  tileDraw(1,1,g=>{noisy(g,'#b08c34',.14,r);g.fillStyle='#6e4a2a';g.fillRect(0,12,16,4);}); // ベッド側面
+  tileDraw(2,1,g=>noisy(g,'#3c3c44',.2,r));                        // 岩盤
+  tileDraw(3,1,g=>{g.clearRect(0,0,16,16);g.fillStyle='#8a5a28';   // こんぼう
+    for(let i=0;i<9;i++)g.fillRect(3+i,12-i,2,2);g.fillStyle='#b07a3a';g.fillRect(9,2,5,5);g.fillStyle='#8a5a28';g.fillRect(10,3,3,3);});
+  tileDraw(4,1,g=>{g.clearRect(0,0,16,16);g.fillStyle='#d8d8e2';   // つるぎ
+    for(let i=0;i<8;i++)g.fillRect(6+i,9-i,2,2);g.fillStyle='#f4f4fa';for(let i=0;i<8;i++)g.fillRect(7+i,9-i,1,1);
+    g.fillStyle='#6e4a2a';g.fillRect(4,11,3,3);g.fillStyle='#ffd24d';g.fillRect(6,9,3,3);});
+  tileDraw(5,1,g=>{g.clearRect(0,0,16,16);g.fillStyle='#2d7ef7';   // ゼリー
+    g.fillRect(4,6,8,7);g.fillRect(3,8,10,5);g.fillRect(6,4,4,3);
+    g.fillStyle='#fff';g.fillRect(5,8,2,2);g.fillRect(9,8,2,2);g.fillStyle='#000';g.fillRect(6,9,1,1);g.fillRect(10,9,1,1);});
+})();
+const atlasURL = atlas.toDataURL();
+function iconCSS(el,tile,px){ el.style.backgroundImage=`url(${atlasURL})`;
+  el.style.backgroundSize=`${px*16}px ${px*16}px`;
+  el.style.backgroundPosition=`${-tile[0]*px}px ${-tile[1]*px}px`; }
+
+/* ---------------- ワールドデータ ---------------- */
+let world = new Uint8Array(SX*SY*SZ);
+const bidx=(x,y,z)=>x+z*SX+y*SX*SZ;
+function getB(x,y,z){ if(y<0)return BEDROCK; if(x<0||x>=SX||z<0||z>=SZ||y>=SY)return A; return world[bidx(x,y,z)]; }
+function rawSet(x,y,z,id){ if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return; world[bidx(x,y,z)]=id; }
+let banner={x:32,y:12,z:32};
+let torchList=[], benchList=[];
+
+function genWorld(seed){
+  world.fill(0); torchList=[]; benchList=[];
+  const rng=mulberry32(seed);
+  const G=17, grid1=[],grid2=[];
+  for(let i=0;i<G*G;i++){grid1.push(rng());grid2.push(rng());}
+  function vnoise(grid,x,z,sc){ const fx=x/sc, fz=z/sc;
+    const x0=Math.floor(fx),z0=Math.floor(fz);
+    const sx=fx-x0, sz=fz-z0, u=sx*sx*(3-2*sx), v=sz*sz*(3-2*sz);
+    const g=(a,b)=>grid[((a%G)+G)%G+(((b%G)+G)%G)*G];
+    return lerp(lerp(g(x0,z0),g(x0+1,z0),u),lerp(g(x0,z0+1),g(x0+1,z0+1),u),v); }
+  const H=[]; const WLV=9;
+  for(let z=0;z<SZ;z++)for(let x=0;x<SX;x++){
+    let h=10+vnoise(grid1,x,z,13)*8+vnoise(grid2,x,z,5)*3;
+    h-=8*Math.exp(-((x-47)**2+(z-15)**2)/60);            // 池
+    h-=6*Math.exp(-((x-12)**2+(z-50)**2)/45);            // 小さい池
+    H.push(Math.round(clamp(h,5,SY-9)));
+  }
+  // 拠点周辺をならす
+  const h0=H[32+32*SX];
+  for(let z=26;z<=38;z++)for(let x=26;x<=38;x++){
+    const d=Math.max(Math.abs(x-32),Math.abs(z-32));
+    if(d<=4)H[x+z*SX]=h0; else if(d<=6)H[x+z*SX]=Math.round(lerp(h0,H[x+z*SX],(d-4)/3));
+  }
+  for(let z=0;z<SZ;z++)for(let x=0;x<SX;x++){
+    const h=H[x+z*SX];
+    rawSet(x,0,z,BEDROCK);
+    for(let y=1;y<=h;y++) rawSet(x,y,z, y<h-2?STONE : y<h?DIRT : (h<=WLV+1?SAND:GRASS));
+    for(let y=h+1;y<=WLV;y++) rawSet(x,y,z,WATER);
+  }
+  // 木
+  let trees=0, guard=0;
+  while(trees<15&&guard++<600){
+    const x=2+(rng()*60|0), z=2+(rng()*60|0), h=H[x+z*SX];
+    if(getB(x,h,z)!==GRASS)continue;
+    if(Math.abs(x-32)<8&&Math.abs(z-32)<8)continue;
+    const th=3+(rng()*2|0);
+    for(let i=1;i<=th;i++)rawSet(x,h+i,z,WOOD);
+    for(let dy=0;dy<2;dy++)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      if(dy===1&&Math.abs(dx)+Math.abs(dz)>1)continue;
+      if(getB(x+dx,h+th+dy,z+dz)===A)rawSet(x+dx,h+th+dy,z+dz,LEAF);
+    }
+    rawSet(x,h+th+2,z,LEAF); trees++;
+  }
+  // やくそう
+  let herbs=0; guard=0;
+  while(herbs<28&&guard++<800){
+    const x=1+(rng()*62|0), z=1+(rng()*62|0), h=H[x+z*SX];
+    if(getB(x,h,z)===GRASS&&getB(x,h+1,z)===A){rawSet(x,h+1,z,HERB);herbs++;}
+  }
+  // まちの旗
+  banner={x:32,y:h0+1,z:32}; rawSet(32,h0+1,32,BANNER);
+  return h0;
+}
+function scanSpecials(){ torchList=[]; benchList=[];
+  for(let y=0;y<SY;y++)for(let z=0;z<SZ;z++)for(let x=0;x<SX;x++){
+    const id=world[bidx(x,y,z)];
+    if(id===TORCH)torchList.push([x,y,z]);
+    else if(id===BENCH)benchList.push([x,y,z]);
+    else if(id===BANNER)banner={x,y,z};
+  } }
+
+/* ---------------- Three.js シーン ---------------- */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const skyDay=new THREE.Color(0x87ceeb), skyNight=new THREE.Color(0x0a0e2a), skyCur=new THREE.Color();
+scene.fog=new THREE.Fog(0x87ceeb,45,95);
+const camera=new THREE.PerspectiveCamera(70,2,.1,300);
+const hemi=new THREE.HemisphereLight(0xbfd9ff,0x6b5a45,.9); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff2d8,1.1); scene.add(sun);
+const moon=new THREE.DirectionalLight(0x8aa6ff,.18); scene.add(moon);
+const torchLights=[]; for(let i=0;i<8;i++){const l=new THREE.PointLight(0xff9a3c,0,9);scene.add(l);torchLights.push(l);}
+
+const atlasTex=new THREE.CanvasTexture(atlas);
+atlasTex.magFilter=THREE.NearestFilter; atlasTex.minFilter=THREE.NearestFilter; atlasTex.generateMipmaps=false;
+const matOpaque=new THREE.MeshLambertMaterial({map:atlasTex});
+const matCutout=new THREE.MeshLambertMaterial({map:atlasTex,alphaTest:.5,side:THREE.DoubleSide});
+const matWater=new THREE.MeshLambertMaterial({map:atlasTex,transparent:true,opacity:.62,side:THREE.DoubleSide,depthWrite:false});
+
+/* ---------------- メッシュ生成 ---------------- */
+// 面: 0:+x 1:-x 2:+y 3:-y 4:+z 5:-z
+const FACES=[
+ {n:[1,0,0],  c:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},
+ {n:[-1,0,0], c:[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]},
+ {n:[0,1,0],  c:[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]},
+ {n:[0,-1,0], c:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},
+ {n:[0,0,1],  c:[[1,0,1],[1,1,1],[0,1,1],[0,0,1]]},
+ {n:[0,0,-1], c:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]},
+];
+function tileOf(id,f){ // f:0..5 (2=top,3=bottom)
+  switch(id){
+    case GRASS: return f===2?[0,0]:(f===3?[2,0]:[1,0]);
+    case DIRT: return[2,0]; case STONE: return[3,0]; case SAND: return[4,0];
+    case WOOD: return (f===2||f===3)?[6,0]:[5,0];
+    case LEAF: return[7,0]; case WATER: return[8,0];
+    case BENCH: return f===2?[9,0]:(f===3?[6,0]:[10,0]);
+    case BED: return f===2?[0,1]:[1,1];
+    case BEDROCK: return[2,1];
+    case DOOR: return[13,0]; case DOOR2: return[14,0];
+  } return [2,0]; }
+const TS=1/16, INSET=.5/256;
+function pushFace(buf,x,y,z,f,tile,min,max){
+  const fc=FACES[f], base=buf.pos.length/3, lo=min||[0,0,0], hi=max||[1,1,1];
+  for(const c of fc.c){
+    const cx=c[0]?hi[0]:lo[0], cy=c[1]?hi[1]:lo[1], cz=c[2]?hi[2]:lo[2];
+    buf.pos.push(x+cx,y+cy,z+cz); buf.nor.push(fc.n[0],fc.n[1],fc.n[2]);
+    let u,v;
+    if(f<2){u=cz;v=cy;} else if(f<4){u=cx;v=cz;} else {u=cx;v=cy;}
+    buf.uv.push(tile[0]*TS+INSET+u*(TS-2*INSET), 1-(tile[1]+1)*TS+INSET+v*(TS-2*INSET));
+  }
+  buf.idx.push(base,base+1,base+2,base,base+2,base+3);
+}
+function pushCross(buf,x,y,z,tile){
+  const quads=[[[0,0,0],[1,0,1],[1,1,1],[0,1,0]],[[1,0,0],[0,0,1],[0,1,1],[1,1,0]]];
+  for(const q of quads){ const base=buf.pos.length/3; let i=0;
+    for(const c of q){ buf.pos.push(x+c[0],y+c[1],z+c[2]); buf.nor.push(0,1,0);
+      const u=(i===0||i===3)?0:1, v=c[1];
+      buf.uv.push(tile[0]*TS+INSET+u*(TS-2*INSET),1-(tile[1]+1)*TS+INSET+v*(TS-2*INSET)); i++; }
+    buf.idx.push(base,base+1,base+2,base,base+2,base+3); }
+}
+function pushBox(buf,x,y,z,lo,hi,id){ for(let f=0;f<6;f++)pushFace(buf,x,y,z,f,tileOf(id,f),lo,hi); }
+
+const chunks=[];
+for(let ci=0;ci<NCX;ci++){chunks[ci]=[];for(let cj=0;cj<NCZ;cj++){
+  const g={opaque:new THREE.Mesh(new THREE.BufferGeometry(),matOpaque),
+           cutout:new THREE.Mesh(new THREE.BufferGeometry(),matCutout),
+           water:new THREE.Mesh(new THREE.BufferGeometry(),matWater)};
+  scene.add(g.opaque,g.cutout,g.water); chunks[ci][cj]=g;
+}}
+function buildGeom(mesh,a){
+  mesh.geometry.dispose();
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(a.pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(a.nor,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(a.uv,2));
+  g.setIndex(a.idx); mesh.geometry=g;
+}
+function rebuildChunk(ci,cj){
+  const o={pos:[],nor:[],uv:[],idx:[]}, t={pos:[],nor:[],uv:[],idx:[]}, w={pos:[],nor:[],uv:[],idx:[]};
+  for(let y=0;y<SY;y++)for(let z=cj*CS;z<(cj+1)*CS;z++)for(let x=ci*CS;x<(ci+1)*CS;x++){
+    const id=world[bidx(x,y,z)]; if(!id)continue;
+    if(OPAQUE.has(id)){
+      for(let f=0;f<6;f++){const n=FACES[f].n, nb=getB(x+n[0],y+n[1],z+n[2]);
+        if(!OPAQUE.has(nb))pushFace(o,x,y,z,f,tileOf(id,f));}
+    } else if(id===WATER){
+      for(let f=0;f<6;f++){const n=FACES[f].n, nb=getB(x+n[0],y+n[1],z+n[2]);
+        if(nb!==WATER&&!OPAQUE.has(nb))pushFace(w,x,y,z,f,tileOf(id,f),[0,0,0],[1,.86,1]);}
+    } else if(id===TORCH){pushCross(t,x,y,z,[11,0]);}
+    else if(id===HERB){pushCross(t,x,y,z,[12,0]);}
+    else if(id===BANNER){pushCross(t,x,y,z,[15,0]);}
+    else if(id===BED){pushBox(t,x,y,z,[0.05,0,0.05],[0.95,.45,0.95],BED);}
+    else if(id===DOOR||id===DOOR2){
+      const alongX=OPAQUE.has(getB(x-1,y,z))||OPAQUE.has(getB(x+1,y,z));
+      const lo=alongX?[0,0,.38]:[.38,0,0], hi=alongX?[1,1,.62]:[.62,1,1];
+      pushBox(t,x,y,z,lo,hi,id);
+    }
+  }
+  const c=chunks[ci][cj]; buildGeom(c.opaque,o); buildGeom(c.cutout,t); buildGeom(c.water,w);
+}
+function rebuildAll(){for(let i=0;i<NCX;i++)for(let j=0;j<NCZ;j++)rebuildChunk(i,j);}
+function rebuildAt(x,z){
+  const set=new Set();
+  set.add(((x/CS)|0)+'_'+((z/CS)|0));
+  if(x%CS===0&&x>0)set.add(((x/CS|0)-1)+'_'+(z/CS|0));
+  if(x%CS===CS-1&&x<SX-1)set.add(((x/CS|0)+1)+'_'+(z/CS|0));
+  if(z%CS===0&&z>0)set.add((x/CS|0)+'_'+((z/CS|0)-1));
+  if(z%CS===CS-1&&z<SZ-1)set.add((x/CS|0)+'_'+((z/CS|0)+1));
+  for(const k of set){const[i,j]=k.split('_').map(Number);if(i>=0&&i<NCX&&j>=0&&j<NCZ)rebuildChunk(i,j);}
+}
+
+/* ---------------- 旗の光柱 ---------------- */
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,22,8,1,true),
+  new THREE.MeshBasicMaterial({color:0xffd24d,transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+scene.add(beam);
+
+/* ---------------- キャラクターモデル ---------------- */
+function faceTex(skin,eye){ const cv=document.createElement('canvas');cv.width=cv.height=16;
+  const g=cv.getContext('2d'); g.fillStyle=skin;g.fillRect(0,0,16,16);
+  g.fillStyle=eye;g.fillRect(4,7,2,3);g.fillRect(10,7,2,3);
+  g.fillStyle='rgba(120,40,30,.8)';g.fillRect(7,12,2,1);
+  const t=new THREE.CanvasTexture(cv);t.magFilter=THREE.NearestFilter;return t; }
+function makeHuman(opt){
+  const grp=new THREE.Group();
+  const skin=new THREE.MeshLambertMaterial({color:opt.skin});
+  const faceMat=new THREE.MeshLambertMaterial({map:faceTex(opt.skinHex,opt.eyeHex)});
+  const headMats=[skin,skin,new THREE.MeshLambertMaterial({color:opt.hair}),skin,faceMat,skin];
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),headMats); head.position.y=1.45; grp.add(head);
+  const hair=new THREE.Mesh(new THREE.BoxGeometry(.54,.18,.54),new THREE.MeshLambertMaterial({color:opt.hair}));
+  hair.position.y=1.68; grp.add(hair);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.55,.3),new THREE.MeshLambertMaterial({color:opt.cloth}));
+  body.position.y=.93; grp.add(body);
+  function limb(w,h,color,px,py){ const pivot=new THREE.Group(); pivot.position.set(px,py,0);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),new THREE.MeshLambertMaterial({color}));
+    m.position.y=-h/2; pivot.add(m); grp.add(pivot); return pivot; }
+  const armL=limb(.16,.5,opt.skin,-.34,1.18), armR=limb(.16,.5,opt.skin,.34,1.18);
+  const legL=limb(.18,.46,opt.pants,-.13,.66), legR=limb(.18,.46,opt.pants,.13,.66);
+  const held=new THREE.Mesh(new THREE.BoxGeometry(.1,.62,.1),new THREE.MeshLambertMaterial({color:0x8a5a28}));
+  held.position.set(0,-.6,-.12); held.rotation.x=.5; held.visible=false; armR.add(held);
+  return {grp,head,armL,armR,legL,legR,held};
+}
+const pModel=makeHuman({skin:0xe8b88a,skinHex:'#e8b88a',eyeHex:'#23408f',hair:0xc98a2a,cloth:0x2a4ea0,pants:0x6e4a2a});
+scene.add(pModel.grp);
+const nModel=makeHuman({skin:0xe8b88a,skinHex:'#e8b88a',eyeHex:'#444',hair:0x6e3a1a,cloth:0xc9527a,pants:0xf0ead8});
+scene.add(nModel.grp);
+let npcPos=new THREE.Vector3();
+
+function makeSlime(){
+  const grp=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.5,12,10),new THREE.MeshLambertMaterial({color:0x2d7ef7}));
+  body.scale.y=.8; body.position.y=.4; grp.add(body);
+  const top=new THREE.Mesh(new THREE.ConeGeometry(.16,.3,8),new THREE.MeshLambertMaterial({color:0x2d7ef7}));
+  top.position.y=.82; grp.add(top);
+  for(const s of[-1,1]){
+    const w=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),new THREE.MeshLambertMaterial({color:0xffffff}));
+    w.position.set(.18*s,.5,.4); grp.add(w);
+    const p=new THREE.Mesh(new THREE.SphereGeometry(.05,6,4),new THREE.MeshLambertMaterial({color:0x111}));
+    p.position.set(.18*s,.5,.49); grp.add(p);
+  }
+  return {grp,body};
+}
+
+/* ---------------- 物理 ---------------- */
+function solidAt(x,y,z,e){const id=getB(x,y,z);
+  return SOLID.has(id)||(e&&e.doorSolid&&(id===DOOR||id===DOOR2));}
+function resolveAxis(e,axis,half,height){
+  const eps=.002;
+  const minx=e.pos.x-half,maxx=e.pos.x+half,miny=e.pos.y,maxy=e.pos.y+height-eps,minz=e.pos.z-half,maxz=e.pos.z+half;
+  for(let y=Math.floor(miny);y<=Math.floor(maxy);y++)
+  for(let z=Math.floor(minz);z<=Math.floor(maxz);z++)
+  for(let x=Math.floor(minx);x<=Math.floor(maxx);x++){
+    if(!solidAt(x,y,z,e))continue;
+    if(axis==='x'){ if(e.vel.x>0)e.pos.x=x-half-eps; else if(e.vel.x<0)e.pos.x=x+1+half+eps; e.vel.x=0; return; }
+    if(axis==='z'){ if(e.vel.z>0)e.pos.z=z-half-eps; else if(e.vel.z<0)e.pos.z=z+1+half+eps; e.vel.z=0; return; }
+    if(axis==='y'){ if(e.vel.y<=0){e.pos.y=y+1;e.vel.y=0;e.onGround=true;} else {e.pos.y=y-height-eps;e.vel.y=0;} return; }
+  }
+}
+function moveEntity(e,dt,half,height){
+  e.onGround=false;
+  e.pos.x+=e.vel.x*dt; resolveAxis(e,'x',half,height);
+  e.pos.z+=e.vel.z*dt; resolveAxis(e,'z',half,height);
+  e.pos.y+=e.vel.y*dt; resolveAxis(e,'y',half,height);
+  e.pos.x=clamp(e.pos.x,.5,SX-.5); e.pos.z=clamp(e.pos.z,.5,SZ-.5);
+  if(e.pos.y<-5){e.pos.y=SY;}
+}
+
+/* ---------------- レイキャスト ---------------- */
+function raycastVoxel(ox,oy,oz,dx,dy,dz,maxD,pred){
+  let x=Math.floor(ox),y=Math.floor(oy),z=Math.floor(oz);
+  const stx=dx>0?1:-1, sty=dy>0?1:-1, stz=dz>0?1:-1;
+  const tdx=Math.abs(dx)<1e-9?1e30:Math.abs(1/dx),
+        tdy=Math.abs(dy)<1e-9?1e30:Math.abs(1/dy),
+        tdz=Math.abs(dz)<1e-9?1e30:Math.abs(1/dz);
+  let tmx=tdx===1e30?1e30:(dx>0?(x+1-ox):(ox-x))*tdx,
+      tmy=tdy===1e30?1e30:(dy>0?(y+1-oy):(oy-y))*tdy,
+      tmz=tdz===1e30?1e30:(dz>0?(z+1-oz):(oz-z))*tdz;
+  let face=[0,0,0],t=0;
+  for(let i=0;i<256;i++){
+    if(pred(getB(x,y,z)))return{x,y,z,face,t};
+    if(tmx<tmy&&tmx<tmz){x+=stx;t=tmx;tmx+=tdx;face=[-stx,0,0];}
+    else if(tmy<tmz){y+=sty;t=tmy;tmy+=tdy;face=[0,-sty,0];}
+    else{z+=stz;t=tmz;tmz+=tdz;face=[0,0,-stz];}
+    if(t>maxD)return null;
+  }
+  return null;
+}
+
+/* ---------------- ゲーム状態 ---------------- */
+let state='title', uiOpen=null;
+const player={pos:new THREE.Vector3(30,16,32),vel:new THREE.Vector3(),yaw:0,pitch:-.35,
+  hp:100,maxHp:100,food:100,onGround:false,dead:false};
+const kb=new THREE.Vector3();
+let inv=new Array(32).fill(null), selSlot=0;
+let flags={benchPlaced:false,craftedClub:false}, questIdx=0, kills=0;
+let rooms=[], basePoints=0, baseLevel=1, prevRoomCount=0;
+const LEVELS=[0,0,50,130,260,9e9];
+let dayT=.30, dayNum=1, isNight=false, wasNight=false;
+let enemies=[], spawnTimer=4, autoSaveT=60;
+let mouseL=false, attackCd=0, breakTarget=null, breakProg=0, swingT=0;
+let foodTick=0, regenTick=0, starveTick=0, roomScanT=-1, questDirty=true;
+const keys={};
+
+/* ---------------- インベントリ ---------------- */
+function countItem(id){let n=0;for(const s of inv)if(s&&s.id===id)n+=s.n;return n;}
+function addItem(id,n,silent){
+  let left=n;
+  for(const s of inv){if(s&&s.id===id&&s.n<99){const a=Math.min(99-s.n,left);s.n+=a;left-=a;if(!left)break;}}
+  if(left)for(let i=0;i<inv.length;i++){if(!inv[i]){inv[i]={id,n:Math.min(99,left)};left-=inv[i].n;if(left<=0)break;}}
+  if(left>0)toast('もちものが いっぱいだ!');
+  if(!silent&&n-left>0){toast(`${ITEMS[id].name} ×${n-left} を手に入れた!`);sfx.pickup();}
+  renderHotbar(); questDirty=true;
+}
+function removeItem(id,n){
+  let left=n;
+  for(let i=inv.length-1;i>=0;i--){const s=inv[i];if(s&&s.id===id){const a=Math.min(s.n,left);s.n-=a;left-=a;if(!s.n)inv[i]=null;if(!left)break;}}
+  renderHotbar(); questDirty=true;
+}
+function selItem(){return inv[selSlot];}
+
+/* ---------------- UI: ホットバー/インベントリ ---------------- */
+const hotbarEl=$('hotbar');
+function renderHotbar(){
+  hotbarEl.innerHTML='';
+  for(let i=0;i<8;i++){
+    const d=document.createElement('div'); d.className='slot'+(i===selSlot?' sel':'');
+    d.innerHTML=`<span class="key">${i+1}</span>`;
+    const s=inv[i];
+    if(s){const ic=document.createElement('div');ic.className='icon';iconCSS(ic,ITEMS[s.id].tile,40);d.appendChild(ic);
+      const c=document.createElement('span');c.className='cnt';c.textContent=s.n>1?s.n:'';d.appendChild(c);}
+    hotbarEl.appendChild(d);
+  }
+  if(uiOpen==='inv')renderInv();
+}
+let invPick=-1;
+function renderInv(){
+  const g=$('invGrid'); g.innerHTML='';
+  for(let i=0;i<32;i++){
+    const d=document.createElement('div'); d.className='islot'+(i===invPick?' pick':'');
+    const s=inv[i];
+    if(s){const ic=document.createElement('div');ic.className='icon';iconCSS(ic,ITEMS[s.id].tile,40);d.appendChild(ic);
+      const c=document.createElement('span');c.className='cnt';c.textContent=s.n>1?s.n:'';d.appendChild(c);
+      d.title=ITEMS[s.id].name;}
+    d.onclick=()=>{ if(invPick<0){if(inv[i])invPick=i;} else {const t=inv[i];inv[i]=inv[invPick];inv[invPick]=t;invPick=-1;renderHotbar();} renderInv(); };
+    g.appendChild(d);
+  }
+}
+
+/* ---------------- クラフト ---------------- */
+function nearBench(){
+  for(const b of benchList){const dx=b[0]+.5-player.pos.x,dy=b[1]-player.pos.y,dz=b[2]+.5-player.pos.z;
+    if(dx*dx+dy*dy+dz*dz<25)return true;} return false;
+}
+function renderCraft(){
+  const nb=nearBench();
+  $('craftTitle').textContent=nb?'クラフト 〜作業台〜':'クラフト (素手)';
+  const list=$('recipeList'); list.innerHTML='';
+  for(const r of RECIPES){
+    const usable=r.hand||nb;
+    const can=usable&&Object.entries(r.req).every(([k,v])=>countItem(k)>=v);
+    const row=document.createElement('div'); row.className='recipe';
+    const ic=document.createElement('div'); ic.className='icon'; iconCSS(ic,ITEMS[r.out].tile,36); row.appendChild(ic);
+    const info=document.createElement('div'); info.className='rinfo';
+    const mat=Object.entries(r.req).map(([k,v])=>`${ITEMS[k].name}×${v} (所持${countItem(k)})`).join('　');
+    info.innerHTML=`<div class="rname">${ITEMS[r.out].name}${r.n>1?' ×'+r.n:''} <span style="font-weight:normal;font-size:11px;color:#9ab">… ${r.desc}</span></div><div class="rmat">${usable?mat:'※作業台の近くでのみ作成可能'}</div>`;
+    row.appendChild(info);
+    const btn=document.createElement('button'); btn.textContent='作る'; btn.disabled=!can;
+    btn.onclick=()=>{ for(const[k,v]of Object.entries(r.req))removeItem(k,v);
+      addItem(r.out,r.n); sfx.craft();
+      if(r.out==='club')flags.craftedClub=true;
+      renderCraft(); };
+    row.appendChild(btn); list.appendChild(row);
+  }
+}
+
+/* ---------------- 部屋判定 ---------------- */
+function scanRooms(){
+  rooms=[];
+  const R=16, x0=Math.max(1,banner.x-R), x1=Math.min(SX-2,banner.x+R),
+        z0=Math.max(1,banner.z-R), z1=Math.min(SZ-2,banner.z+R);
+  const wall2=(x,y,z)=>WALLISH(getB(x,y,z))&&WALLISH(getB(x,y+1,z));
+  const interior=(x,y,z)=>{
+    const a=getB(x,y,z), b=getB(x,y+1,z);
+    return !SOLID.has(a)&&a!==DOOR&&!SOLID.has(b)&&b!==DOOR&&b!==DOOR2&&OPAQUE.has(getB(x,y-1,z));
+  };
+  for(let y=2;y<SY-3;y++){
+    const visited=new Set();
+    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+      const key=x+'_'+z;
+      if(visited.has(key)||!interior(x,y,z))continue;
+      // flood fill
+      const cells=[],q=[[x,z]]; visited.add(key);
+      let ok=true,hasDoor=false,hasLight=false,beds=0;
+      while(q.length){
+        const[cx,cz]=q.pop(); cells.push([cx,cz]);
+        if(cells.length>100){ok=false;break;}
+        const id0=getB(cx,y,cz), id1=getB(cx,y+1,cz);
+        if(id0===TORCH||id1===TORCH)hasLight=true;
+        if(id0===BED)beds++;
+        for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){
+          const nx=cx+dx,nz=cz+dz,nk=nx+'_'+nz;
+          if(wall2(nx,y,nz)){
+            const i0=getB(nx,y,nz),i1=getB(nx,y+1,nz);
+            if(i0===DOOR||i0===DOOR2||i1===DOOR||i1===DOOR2)hasDoor=true;
+            continue;
+          }
+          if(nx<x0||nx>x1||nz<z0||nz>z1){ok=false;continue;}
+          if(visited.has(nk))continue;
+          if(interior(nx,y,nz)){visited.add(nk);q.push([nx,nz]);}
+          else ok=false;
+        }
+      }
+      if(ok&&hasDoor&&hasLight&&cells.length>=4&&cells.length<=100){
+        rooms.push({area:cells.length,beds,y,name:beds>=2?'寝室':(beds===1?'かんいベッドルーム':'あき部屋')});
+      }
+    }
+  }
+  let pts=0;
+  for(const r of rooms)pts+=15+r.area*2+r.beds*15+(r.beds>=2?30:0);
+  basePoints=pts;
+  let lv=1; while(lv<5&&basePoints>=LEVELS[lv+1])lv++;
+  if(rooms.length>prevRoomCount){sfx.room();toast(`🏠 ${rooms[rooms.length-1].name} として認められた!`);}
+  prevRoomCount=rooms.length;
+  if(lv>baseLevel){baseLevel=lv;sfx.levelup();bigMsg(`拠点レベルが ${lv} になった!`);}
+  baseLevel=Math.max(baseLevel,lv);
+  $('baselv').textContent=baseLevel; $('basept').textContent=basePoints+' pt';
+  $('roomnum').textContent=rooms.length;
+  questDirty=true;
+}
+
+/* ---------------- クエスト ---------------- */
+const QUESTS=[
+ {text:'土ブロックを 10個 ほって集めよう',hint:'左クリック長押しで 地面を掘れるよ。',
+  prog:()=>`(${Math.min(10,countItem('dirt'))}/10)`, check:()=>countItem('dirt')>=10,
+  reward:{wood:6}, rtext:'木材×6'},
+ {text:'作業台を作って 地面に置こう',hint:'Cキーでクラフト! 木材4つで作業台が作れる。木は木を殴れば取れるよ。',
+  check:()=>flags.benchPlaced, reward:{torch:3}, rtext:'たいまつ×3'},
+ {text:'作業台で こんぼうを作ろう',hint:'作業台のそばで Cキー。武器があれば戦いも掘るのも はかどる!',
+  check:()=>flags.craftedClub, reward:{stone:6}, rtext:'石ブロック×6'},
+ {text:'とびらと たいまつのある部屋を作ろう',hint:'旗の近くに 高さ2の壁で囲み、とびらと たいまつを付ければ「部屋」と認定されるよ。広さは4マス以上!',
+  prog:()=>`(${rooms.length}/1)`, check:()=>rooms.length>=1, reward:{herb:3}, rtext:'やくそう×3'},
+ {text:'スライムを 3体 たおそう',hint:'夜になると スライムが現れる。たいまつの近くには 寄ってこないよ。',
+  prog:()=>`(${Math.min(3,kills)}/3)`, check:()=>kills>=3, reward:{sword:1}, rtext:'どうのつるぎ×1'},
+ {text:'拠点レベルを 2 にしよう',hint:'部屋を増やしたり 広くしたり、ベッドを置くとポイントが増えるよ。',
+  check:()=>baseLevel>=2, reward:{herb:5,wood:10}, rtext:'やくそう×5 木材×10'},
+];
+function questCheck(){
+  if(!questDirty)return; questDirty=false;
+  if(questIdx>=QUESTS.length)return;
+  const q=QUESTS[questIdx];
+  updateQuestHUD();
+  if(q.check()){
+    questIdx++;
+    sfx.quest();
+    const lines=[`クエストクリア!　ほうびに ${q.rtext} を手に入れた!`];
+    if(questIdx<QUESTS.length)lines.push(`ルル「次のおねがい! ${QUESTS[questIdx].text}」`,`ルル「${QUESTS[questIdx].hint}」`);
+    else lines.push('ルル「すべての おねがいを やりとげたのね! すごい!」','ルル「ここからは 自由に この島を 開拓してね。あなたこそ 伝説のビルダーよ!」');
+    say(lines,()=>{ for(const[k,v]of Object.entries(q.reward))addItem(k,v); });
+    updateQuestHUD();
+  }
+}
+function updateQuestHUD(){
+  if(questIdx>=QUESTS.length){$('questText').innerHTML='全クエスト達成! 🎉<br>自由に島を開拓しよう!';return;}
+  const q=QUESTS[questIdx];
+  $('questText').innerHTML=`${questIdx+1}. ${q.text} <b style="color:#7ec3ff">${q.prog?q.prog():''}</b>`;
+}
+
+/* ---------------- ダイアログ/トースト ---------------- */
+let dialogQueue=[], dialogCb=null, typing=null;
+function say(lines,cb){ dialogQueue.push(...lines); if(cb)dialogCb=cb;
+  if(uiOpen!=='dialog'){openUI('dialog');nextDialog();} }
+function nextDialog(){
+  if(!dialogQueue.length){
+    closeUI(); if(dialogCb){const f=dialogCb;dialogCb=null;f();} return;
+  }
+  const text=dialogQueue.shift(); const el=$('dialogText'); el.textContent='';
+  let i=0; clearInterval(typing);
+  typing=setInterval(()=>{ el.textContent=text.slice(0,++i); if(i>=text.length)clearInterval(typing); },18);
+  $('dialogBox')._full=text;
+}
+function dialogAdvance(){
+  const el=$('dialogText'), full=$('dialogBox')._full||'';
+  if(el.textContent.length<full.length){clearInterval(typing);el.textContent=full;}
+  else nextDialog();
+}
+function toast(t){ const d=document.createElement('div'); d.className='toast otl'; d.textContent=t;
+  $('toasts').appendChild(d); setTimeout(()=>d.remove(),2700);
+  while($('toasts').children.length>4)$('toasts').firstChild.remove(); }
+let bigT=null;
+function bigMsg(t){ const b=$('bigmsg'); b.textContent=t; b.style.transition='none'; b.style.opacity=1;
+  clearTimeout(bigT); bigT=setTimeout(()=>{b.style.transition='opacity 1s';b.style.opacity=0;},2200); }
+
+/* ---------------- サウンド ---------------- */
+let actx=null;
+function audio(){ if(!actx)try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} return actx; }
+function beep(freq,dur,type='square',vol=.12,when=0){
+  const a=audio(); if(!a)return;
+  const o=a.createOscillator(),g=a.createGain();
+  o.type=type;o.frequency.value=freq;o.connect(g);g.connect(a.destination);
+  const t=a.currentTime+when;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.start(t);o.stop(t+dur+.02);
+}
+const sfx={
+  pickup:()=>{beep(740,.07,'square',.08);beep(1180,.09,'square',.08,.06);},
+  break:()=>beep(95,.08,'square',.14),
+  dig:()=>beep(160,.04,'square',.06),
+  place:()=>beep(320,.06,'square',.1),
+  hit:()=>{beep(220,.06,'sawtooth',.14);beep(160,.06,'sawtooth',.1,.04);},
+  hurt:()=>{beep(110,.18,'sawtooth',.18);},
+  craft:()=>{beep(520,.08,'square',.1);beep(780,.12,'square',.1,.08);},
+  eat:()=>{beep(300,.05,'square',.1);beep(360,.05,'square',.1,.07);beep(420,.07,'square',.1,.14);},
+  room:()=>{beep(523,.09,'square',.1);beep(659,.09,'square',.1,.09);beep(784,.14,'square',.1,.18);},
+  levelup:()=>{[523,659,784,1047,1319].forEach((f,i)=>beep(f,.16,'square',.12,i*.11));},
+  quest:()=>{[392,523,659,784].forEach((f,i)=>beep(f,.14,'triangle',.16,i*.1));},
+  kill:()=>{beep(660,.06,'square',.12);beep(440,.09,'square',.12,.05);},
+  talk:()=>beep(880,.04,'square',.05),
+};
+
+/* ---------------- 敵 ---------------- */
+function spawnSlimeAt(){
+  if(enemies.length>=6)return;
+  const ang=Math.random()*Math.PI*2, d=13+Math.random()*9;
+  const x=clamp(Math.round(player.pos.x+Math.cos(ang)*d),2,SX-3),
+        z=clamp(Math.round(player.pos.z+Math.sin(ang)*d),2,SZ-3);
+  for(const t of torchList){if((t[0]-x)**2+(t[2]-z)**2<49)return;}
+  let y=SY-2; while(y>1&&!SOLID.has(getB(x,y-1,z)))y--;
+  if(getB(x,y,z)===WATER)return;
+  const m=makeSlime(); scene.add(m.grp);
+  enemies.push({pos:new THREE.Vector3(x+.5,y+.5,z+.5),vel:new THREE.Vector3(),
+    hp:10,hopT:Math.random(),hitCd:0,flashT:0,onGround:false,model:m,dieT:0,doorSolid:true});
+}
+function updateEnemies(dt){
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    if(e.dieT>0){ e.dieT-=dt; e.model.grp.scale.multiplyScalar(Math.max(.01,1-dt*6));
+      if(e.dieT<=0){scene.remove(e.model.grp);enemies.splice(i,1);} continue; }
+    e.hitCd-=dt; e.flashT-=dt;
+    e.model.body.material.color.set(e.flashT>0?0xff6666:0x2d7ef7);
+    const toP=new THREE.Vector3().subVectors(player.pos,e.pos); toP.y=0;
+    const dist=toP.length();
+    if(e.onGround){
+      e.vel.x*=.7;e.vel.z*=.7;
+      e.hopT-=dt;
+      if(e.hopT<=0&&dist<24){
+        toP.normalize();
+        e.vel.x=toP.x*3.4;e.vel.z=toP.z*3.4;e.vel.y=5.6;
+        e.hopT=.9+Math.random()*.6;
+      }
+    }
+    e.vel.y-=18*dt;
+    moveEntity(e,dt,.42,.85);
+    e.model.grp.position.set(e.pos.x,e.pos.y,e.pos.z);
+    if(dist>.01)e.model.grp.rotation.y=Math.atan2(toP.x,toP.z);
+    const sq=e.onGround?1:1.15; e.model.grp.scale.set(1/Math.sqrt(sq),sq,1/Math.sqrt(sq));
+    // 接触ダメージ
+    const dy=Math.abs((e.pos.y+.4)-(player.pos.y+.9));
+    if(!player.dead&&dist<1.1&&dy<1.4&&e.hitCd<=0){
+      e.hitCd=1.2; damagePlayer(8,e.pos);
+    }
+  }
+}
+function damagePlayer(d,from){
+  if(player.dead)return;
+  player.hp-=d; sfx.hurt();
+  const v=$('vignette'); v.style.transition='none'; v.style.opacity=1;
+  requestAnimationFrame(()=>{v.style.transition='opacity .6s';v.style.opacity=0;});
+  if(from){ const k=new THREE.Vector3().subVectors(player.pos,from); k.y=0; k.normalize().multiplyScalar(7); k.y=4; kb.copy(k); }
+  if(player.hp<=0){ player.hp=0; player.dead=true;
+    say(['ちからつきた…','……','気がつくと 旗のそばに 戻っていた。'],()=>{
+      player.pos.set(banner.x+1.5,banner.y+1,banner.z+1.5); player.vel.set(0,0,0);
+      player.hp=Math.ceil(player.maxHp/2); player.food=Math.max(player.food,30); player.dead=false;
+    });
+  }
+}
+function hitEnemy(e,dmg){
+  e.hp-=dmg; e.flashT=.15; sfx.hit();
+  const k=new THREE.Vector3().subVectors(e.pos,player.pos); k.y=0; k.normalize().multiplyScalar(6); k.y=3.5;
+  e.vel.add(k);
+  if(e.hp<=0&&e.dieT===0){ e.dieT=.35; kills++; sfx.kill();
+    addItem('jelly',1+(Math.random()<.4?1:0)); questDirty=true; }
+}
+
+/* ---------------- 操作 ---------------- */
+document.addEventListener('keydown',ev=>{
+  keys[ev.code]=true;
+  if(state!=='play')return;
+  if(ev.code==='Enter'&&uiOpen==='dialog'){dialogAdvance();return;}
+  if(uiOpen==='dialog')return;
+  if(ev.code>='Digit1'&&ev.code<='Digit8'){selSlot=+ev.code.slice(5)-1;renderHotbar();}
+  if(ev.code==='KeyE'){ uiOpen==='inv'?closeUI():openUI('inv'); }
+  if(ev.code==='KeyC'){ uiOpen==='craft'?closeUI():openUI('craft'); }
+  if(ev.code==='KeyH'){ $('hint').style.display=$('hint').style.display==='none'?'block':'none'; }
+});
+document.addEventListener('keyup',ev=>keys[ev.code]=false);
+document.addEventListener('wheel',ev=>{ if(state!=='play'||uiOpen)return;
+  selSlot=(selSlot+(ev.deltaY>0?1:7))%8; renderHotbar(); });
+canvas.addEventListener('mousedown',ev=>{
+  if(state!=='play')return;
+  if(uiOpen==='dialog'){dialogAdvance();return;}
+  if(uiOpen)return;
+  if(!document.pointerLockElement){canvas.requestPointerLock();return;}
+  if(ev.button===0)mouseL=true;
+  if(ev.button===2)rightAction();
+});
+document.addEventListener('mouseup',ev=>{if(ev.button===0){mouseL=false;breakProg=0;breakTarget=null;}});
+document.addEventListener('contextmenu',ev=>ev.preventDefault());
+document.addEventListener('mousemove',ev=>{
+  if(state!=='play'||uiOpen||!document.pointerLockElement)return;
+  player.yaw-=ev.movementX*.0024;
+  player.pitch=clamp(player.pitch-ev.movementY*.0024,-1.25,1.25);
+});
+document.addEventListener('pointerlockchange',()=>{
+  if(state==='play'&&!document.pointerLockElement&&!uiOpen)openUI('pause');
+});
+function openUI(kind){
+  uiOpen=kind; mouseL=false; breakProg=0;
+  document.exitPointerLock&&document.exitPointerLock();
+  $('invScreen').style.display=kind==='inv'?'flex':'none';
+  $('craftScreen').style.display=kind==='craft'?'flex':'none';
+  $('pauseMenu').style.display=kind==='pause'?'flex':'none';
+  $('dialogBox').style.display=kind==='dialog'?'block':'none';
+  if(kind==='inv'){invPick=-1;renderInv();}
+  if(kind==='craft')renderCraft();
+}
+function closeUI(){
+  uiOpen=null;
+  $('invScreen').style.display=$('craftScreen').style.display=$('pauseMenu').style.display='none';
+  $('dialogBox').style.display='none';
+  canvas.requestPointerLock&&canvas.requestPointerLock();
+}
+$('btnResume').onclick=()=>closeUI();
+$('btnSave').onclick=()=>{saveGame();toast('セーブしました!');};
+$('btnTitle').onclick=()=>{saveGame();location.reload();};
+
+/* ---------------- 視線ターゲット ---------------- */
+const camDir=new THREE.Vector3();
+function getTarget(){
+  camera.getWorldDirection(camDir);
+  const o=camera.position;
+  const hit=raycastVoxel(o.x,o.y,o.z,camDir.x,camDir.y,camDir.z,12,
+    id=>id!==A&&id!==WATER);
+  if(!hit)return null;
+  const dx=hit.x+.5-player.pos.x, dy=hit.y+.5-(player.pos.y+1), dz=hit.z+.5-player.pos.z;
+  if(dx*dx+dy*dy+dz*dz>36)return null;
+  return hit;
+}
+function enemyInSight(){
+  camera.getWorldDirection(camDir);
+  let best=null,bestD=2.9;
+  for(const e of enemies){
+    if(e.dieT>0)continue;
+    const v=new THREE.Vector3().subVectors(e.pos,player.pos); v.y=0;
+    const d=v.length();
+    if(d<bestD){ v.normalize();
+      const f=new THREE.Vector3(camDir.x,0,camDir.z).normalize();
+      if(v.dot(f)>.35||d<1.2){best=e;bestD=d;} }
+  }
+  return best;
+}
+function npcInSight(){
+  const v=new THREE.Vector3().subVectors(npcPos,player.pos);
+  return v.length()<3.2;
+}
+
+/* ---------------- 右クリック動作 ---------------- */
+function rightAction(){
+  if(player.dead)return;
+  // NPCと話す
+  if(npcInSight()){ talkNPC(); return; }
+  const t=getTarget();
+  // 作業台を調べる
+  if(t&&getB(t.x,t.y,t.z)===BENCH){openUI('craft');return;}
+  const s=selItem();
+  if(!s)return;
+  const def=ITEMS[s.id];
+  if(def.food){ // 食べる
+    player.hp=Math.min(player.maxHp,player.hp+def.food.hp);
+    player.food=Math.min(100,player.food+def.food.fill);
+    removeItem(s.id,1); sfx.eat(); toast(`${def.name} を食べた!`);
+    return;
+  }
+  if(def.block&&t){ placeBlock(t,def.block,s); }
+}
+function placeBlock(t,id,slot){
+  const x=t.x+t.face[0], y=t.y+t.face[1], z=t.z+t.face[2];
+  if(x<0||x>=SX||z<0||z>=SZ||y<1||y>=SY-1)return;
+  if(!REPLACEABLE.has(getB(x,y,z)))return;
+  if(id===DOOR&&!REPLACEABLE.has(getB(x,y+1,z)))return;
+  // プレイヤー/敵と重ならないか
+  const boxHit=(px,py,pz,half,h)=>x<px+half&&x+1>px-half&&z<pz+half&&z+1>pz-half&&y<py+h&&y+1>py;
+  if(SOLID.has(id)||id===DOOR){
+    if(boxHit(player.pos.x,player.pos.y,player.pos.z,.35,1.75))return;
+    for(const e of enemies)if(boxHit(e.pos.x,e.pos.y,e.pos.z,.45,.9))return;
+  }
+  rawSet(x,y,z,id);
+  if(id===DOOR)rawSet(x,y+1,z,DOOR2);
+  if(id===TORCH)torchList.push([x,y,z]);
+  if(id===BENCH){benchList.push([x,y,z]);flags.benchPlaced=true;}
+  removeItem(slot.id,1);
+  sfx.place(); rebuildAt(x,z); roomScanT=.7; questDirty=true;
+}
+function breakBlockAt(t){
+  const id=getB(t.x,t.y,t.z);
+  if(id===BEDROCK){toast('かたくて こわせない!');breakProg=0;return;}
+  if(id===BANNER){toast('まちの旗は だいじなもの。こわせない!');breakProg=0;return;}
+  let bx=t.x,by=t.y,bz=t.z;
+  if(id===DOOR2)by-=1; // ドアは下基準で両方消す
+  const real=getB(bx,by,bz);
+  rawSet(bx,by,bz,A);
+  if(real===DOOR)rawSet(bx,by+1,bz,A);
+  if(real===TORCH)torchList=torchList.filter(p=>p[0]!==bx||p[1]!==by||p[2]!==bz);
+  if(real===BENCH)benchList=benchList.filter(p=>p[0]!==bx||p[1]!==by||p[2]!==bz);
+  const drop=DROPS[real===DOOR2?DOOR:real];
+  if(drop)addItem(drop,1);
+  sfx.break(); rebuildAt(bx,bz); roomScanT=.7; questDirty=true;
+}
+
+/* ---------------- NPC ---------------- */
+function talkNPC(){
+  sfx.talk();
+  if(questIdx>=QUESTS.length){
+    say(['ルル「この島 どんどん すてきになっていくね!」','ルル「拠点レベルは '+baseLevel+'。部屋は '+rooms.length+'つ あるよ!」']);
+  } else {
+    const q=QUESTS[questIdx];
+    say([`ルル「おねがい! ${q.text}」`,`ルル「${q.hint}」`]);
+  }
+}
+
+/* ---------------- セーブ/ロード ---------------- */
+function rleEncode(arr){
+  const out=[]; let p=arr[0],c=1;
+  for(let i=1;i<arr.length;i++){ if(arr[i]===p&&c<255)c++; else{out.push(c,p);p=arr[i];c=1;} }
+  out.push(c,p);
+  let s=''; for(let i=0;i<out.length;i+=8192)s+=String.fromCharCode.apply(null,out.slice(i,i+8192));
+  return btoa(s);
+}
+function rleDecode(b64){
+  const s=atob(b64), arr=new Uint8Array(SX*SY*SZ); let j=0;
+  for(let i=0;i<s.length;i+=2){ const c=s.charCodeAt(i),v=s.charCodeAt(i+1);
+    for(let k=0;k<c;k++)arr[j++]=v; }
+  return arr;
+}
+function saveGame(){
+  try{
+    localStorage.setItem('bbuilders_save',JSON.stringify({
+      w:rleEncode(world),inv,selSlot,flags,questIdx,kills,dayT,dayNum,
+      hp:player.hp,food:player.food,pos:[player.pos.x,player.pos.y,player.pos.z],
+      yaw:player.yaw,pitch:player.pitch,baseLevel,prevRoomCount,
+    }));
+  }catch(e){toast('セーブに失敗… '+e.message);}
+}
+function loadGame(){
+  const raw=localStorage.getItem('bbuilders_save'); if(!raw)return false;
+  try{
+    const d=JSON.parse(raw);
+    world=rleDecode(d.w); inv=d.inv; selSlot=d.selSlot; flags=d.flags;
+    questIdx=d.questIdx; kills=d.kills; dayT=d.dayT; dayNum=d.dayNum;
+    player.hp=d.hp; player.food=d.food; player.pos.set(...d.pos);
+    player.yaw=d.yaw; player.pitch=d.pitch; baseLevel=d.baseLevel||1;
+    prevRoomCount=d.prevRoomCount||0;
+    scanSpecials(); return true;
+  }catch(e){console.error(e);return false;}
+}
+
+/* ---------------- ゲーム開始 ---------------- */
+function startGame(isNew){
+  state='play';
+  $('title').style.display='none'; $('hud').style.display='block';
+  if(isNew){
+    const h0=genWorld((Math.random()*1e9)|0);
+    player.pos.set(29.5,h0+2,32.5); player.yaw=-Math.PI/2; player.pitch=-.3;
+    inv.fill(null); addItem('herb',2,true); questIdx=0; kills=0;
+    flags={benchPlaced:false,craftedClub:false}; baseLevel=1; prevRoomCount=0;
+    dayT=.30; dayNum=1; player.hp=100; player.food=100;
+  }
+  npcPos.set(banner.x+2.5,banner.y,banner.z-1.5);
+  let ny=SY-2; while(ny>1&&!SOLID.has(getB(Math.floor(npcPos.x),ny-1,Math.floor(npcPos.z))))ny--;
+  npcPos.y=ny;
+  nModel.grp.position.copy(npcPos);
+  beam.position.set(banner.x+.5,banner.y+11,banner.z+.5);
+  rebuildAll(); scanRooms(); prevRoomCount=rooms.length;
+  renderHotbar(); updateQuestHUD();
+  canvas.requestPointerLock&&canvas.requestPointerLock();
+  if(isNew){
+    say(['ここは ちいさな島。あなたは ものづくりの力を持つ「ビルダー」。',
+         'ルル「待ってたよ! 私はルル。あの金色に光る《まちの旗》のまわりに まちを築いてほしいの!」',
+         'ルル「まずは 土を10個 ほって集めて! 左クリック長押しで 掘れるよ」']);
+  }
+  questDirty=true;
+}
+$('btnNew').onclick=()=>{audio();startGame(true);};
+$('btnCont').onclick=()=>{audio();if(loadGame())startGame(false);};
+if(!localStorage.getItem('bbuilders_save'))$('btnCont').disabled=true;
+
+/* ---------------- メインループ ---------------- */
+const DAY_LEN=300;
+let lastT=performance.now();
+function resize(){
+  const w=innerWidth,h=innerHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize); resize();
+
+function tick(){
+  requestAnimationFrame(tick);
+  const now=performance.now();
+  let dt=Math.min(.05,(now-lastT)/1000); lastT=now;
+  if(state!=='play'){renderer.render(scene,camera);return;}
+
+  /* --- 昼夜 --- */
+  dayT+=dt/DAY_LEN; if(dayT>=1){dayT-=1;dayNum++;}
+  const sunH=Math.sin(dayT*Math.PI*2);
+  const dayl=clamp((sunH+.15)/.3,0,1);
+  isNight=dayl<.25;
+  skyCur.copy(skyNight).lerp(skyDay,dayl);
+  scene.background=skyCur; scene.fog.color.copy(skyCur);
+  sun.intensity=1.1*dayl+.04; hemi.intensity=.22+.7*dayl; moon.intensity=isNight?.22:.05;
+  const sa=dayT*Math.PI*2-Math.PI/2;
+  sun.position.set(player.pos.x+Math.cos(sa)*40,Math.sin(sa)*40+5,player.pos.z+20);
+  moon.position.set(player.pos.x-30,40,player.pos.z-20);
+  sun.target.position.copy(player.pos); sun.target.updateMatrixWorld();
+  $('clock').textContent=(isNight?'🌙 ':'☀ ')+dayNum+'日目';
+  if(isNight&&!wasNight){toast('夜になった… モンスターに気をつけて!');}
+  if(!isNight&&wasNight&&enemies.length){
+    for(const e of enemies)if(e.dieT===0)e.dieT=.3;
+    toast('朝になった! モンスターは消えていった。');
+  }
+  wasNight=isNight;
+  if(isNight){ spawnTimer-=dt; if(spawnTimer<=0){spawnTimer=4+Math.random()*3;spawnSlimeAt();} }
+
+  /* --- プレイヤー --- */
+  const moving=!uiOpen&&!player.dead;
+  let ix=0,iz=0;
+  if(moving){
+    if(keys['KeyW'])iz+=1; if(keys['KeyS'])iz-=1;
+    if(keys['KeyA'])ix-=1; if(keys['KeyD'])ix+=1;
+  }
+  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+  const r=new THREE.Vector3(-f.z,0,f.x);
+  const inWater=getB(Math.floor(player.pos.x),Math.floor(player.pos.y+.4),Math.floor(player.pos.z))===WATER;
+  const sp=(keys['ShiftLeft']?7.2:4.6)*(inWater?.55:1);
+  let mvx=(f.x*iz+r.x*ix), mvz=(f.z*iz+r.z*ix);
+  const ml=Math.hypot(mvx,mvz)||1;
+  mvx=mvx/ml*sp*(ix||iz?1:0); mvz=mvz/ml*sp*(ix||iz?1:0);
+  player.vel.x=mvx+kb.x; player.vel.z=mvz+kb.z;
+  kb.multiplyScalar(Math.exp(-6*dt));
+  if(inWater){ player.vel.y-=5*dt; player.vel.y=clamp(player.vel.y,-2.2,2.5);
+    if(moving&&keys['Space'])player.vel.y=2.5; }
+  else{ player.vel.y-=22*dt;
+    if(moving&&keys['Space']&&player.onGround)player.vel.y=8.3; }
+  player.vel.y+=kb.y; kb.y=0;
+  moveEntity(player,dt,.35,1.75);
+
+  /* --- カメラ --- */
+  const head=new THREE.Vector3(player.pos.x,player.pos.y+1.55,player.pos.z);
+  const co=new THREE.Vector3(
+    Math.sin(player.yaw)*Math.cos(player.pitch),
+    -Math.sin(player.pitch)+.18,
+    Math.cos(player.yaw)*Math.cos(player.pitch)).normalize();
+  let camD=5.2;
+  const ch=raycastVoxel(head.x,head.y,head.z,co.x,co.y,co.z,camD,id=>OPAQUE.has(id));
+  if(ch)camD=Math.max(.8,ch.t-.3);
+  camera.position.copy(head).addScaledVector(co,camD);
+  camera.lookAt(head);
+  pModel.grp.visible=camD>1.3;
+
+  /* --- モデル更新 --- */
+  pModel.grp.position.copy(player.pos);
+  pModel.grp.rotation.y=player.yaw+Math.PI;
+  const spd=Math.hypot(player.vel.x,player.vel.z);
+  const wob=Math.sin(now*.012)* clamp(spd/5,0,1)*.7;
+  pModel.legL.rotation.x=wob; pModel.legR.rotation.x=-wob;
+  pModel.armL.rotation.x=-wob*.7;
+  if(swingT>0){ swingT-=dt; pModel.armR.rotation.x=-2.4*Math.sin((1-swingT/.3)*Math.PI); }
+  else pModel.armR.rotation.x=wob*.7;
+  const sel=selItem();
+  pModel.held.visible=!!(sel&&ITEMS[sel.id].weapon);
+  if(pModel.held.visible)pModel.held.material.color.set(sel.id==='sword'?0xd8d8e2:0x8a5a28);
+  // NPC
+  nModel.grp.position.copy(npcPos);
+  nModel.grp.position.y=npcPos.y+Math.sin(now*.003)*.04;
+  const nd=new THREE.Vector3().subVectors(player.pos,npcPos);
+  if(nd.length()<6)nModel.grp.rotation.y=Math.atan2(nd.x,nd.z);
+
+  /* --- 攻撃/採掘 --- */
+  attackCd-=dt;
+  let showBreak=false;
+  if(mouseL&&!uiOpen&&!player.dead){
+    const en=enemyInSight();
+    if(en&&attackCd<=0){
+      swingT=.3; attackCd=.45;
+      const w=sel&&ITEMS[sel.id].weapon;
+      hitEnemy(en,w?w.dmg:1);
+      breakProg=0; breakTarget=null;
+    } else if(!en){
+      const t=getTarget();
+      if(t){
+        const key=t.x+'_'+t.y+'_'+t.z;
+        if(breakTarget!==key){breakTarget=key;breakProg=0;}
+        const w=sel&&ITEMS[sel.id].weapon;
+        const pow=w?w.pow:1;
+        const hp=BLOCK_HP[getB(t.x,t.y,t.z)]??2;
+        breakProg+=pow*dt/ (hp*0.9);
+        if(swingT<=0){swingT=.3;sfx.dig();}
+        if(breakProg>=1){breakBlockAt(t);breakProg=0;breakTarget=null;}
+        else showBreak=true;
+      } else {breakProg=0;breakTarget=null;}
+    }
+  }
+  $('breakwrap').style.display=showBreak?'block':'none';
+  if(showBreak)$('breakbar').style.width=(breakProg*100)+'%';
+
+  /* --- 敵 --- */
+  updateEnemies(dt);
+
+  /* --- 生存系 --- */
+  foodTick+=dt;
+  if(foodTick>10){foodTick=0;player.food=Math.max(0,player.food-1);}
+  if(player.food>80){regenTick+=dt;if(regenTick>3){regenTick=0;player.hp=Math.min(player.maxHp,player.hp+1);}}
+  if(player.food<=0){starveTick+=dt;if(starveTick>4){starveTick=0;damagePlayer(2,null);toast('おなかが すいて 力が出ない…');}}
+
+  /* --- たいまつライト --- */
+  if((now|0)%500<20){
+    const sorted=torchList.slice().sort((a,b)=>{
+      const da=(a[0]-player.pos.x)**2+(a[2]-player.pos.z)**2, db=(b[0]-player.pos.x)**2+(b[2]-player.pos.z)**2;
+      return da-db;}).slice(0,8);
+    for(let i=0;i<8;i++){
+      if(i<sorted.length){torchLights[i].position.set(sorted[i][0]+.5,sorted[i][1]+.6,sorted[i][2]+.5);
+        torchLights[i].intensity=isNight?1.5:.35;}
+      else torchLights[i].intensity=0;
+    }
+  }
+  beam.material.opacity=.08+.05*Math.sin(now*.002);
+
+  /* --- 部屋スキャン(遅延) --- */
+  if(roomScanT>0){roomScanT-=dt;if(roomScanT<=0)scanRooms();}
+
+  /* --- クエスト --- */
+  questCheck();
+  if(questIdx<QUESTS.length&&QUESTS[questIdx].prog)updateQuestHUD();
+
+  /* --- HUD --- */
+  $('hpbar').style.width=(player.hp/player.maxHp*100)+'%';
+  $('hpnum').textContent=player.hp+'/'+player.maxHp;
+  $('fdbar').style.width=player.food+'%';
+  $('fdnum').textContent=Math.round(player.food);
+
+  /* --- オートセーブ --- */
+  autoSaveT-=dt; if(autoSaveT<=0){autoSaveT=60;saveGame();}
+
+  renderer.render(scene,camera);
+}
+tick();
+</script>
+</body>
+</html>

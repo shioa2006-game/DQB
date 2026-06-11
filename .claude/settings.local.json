@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Invoke-WebRequest -Uri \"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\" -OutFile \"three.module.js\"; \\(Get-Item three.module.js\\).Length)",
+      "WebSearch",
+      "mcp__Claude_Preview__preview_start"
+    ]
+  }
+}
